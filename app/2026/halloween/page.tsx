@@ -29,8 +29,8 @@ const s: Record<string, React.CSSProperties> = {
 export default function HalloweenPage() {
   return (
     <div style={s.wrap}>
-      <h1 style={s.title}>Halloween 2026</h1>
-      <p style={s.subtitle}>Timery respawnu, obecność na mapach, ranking czasu i ranking Łowcy herosa. Wybierz herosa:</p>
+      <h1 style={s.title}>Halloween 2026 — statystyki</h1>
+      <p style={s.subtitle}>Event zakończony. Poniżej archiwalne rankingi czasów — wybierz herosa:</p>
       <div style={s.list}>
         {HEROES.map(({ slug, label }) => (
           <Link key={slug} href={`/2026/halloween/${slug}`} style={s.link}>

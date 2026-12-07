@@ -1,5 +1,4 @@
 import EventHeroRanking from '@/app/components/EventHeroRanking';
-import EveLiveTimers from '@/app/components/EveLiveTimers';
 import { getRankingForMonster, getEveHunterLeaderboard } from '@/lib/leaderboard-server';
 export const dynamic = 'force-dynamic';
 
@@ -40,11 +39,9 @@ export default async function HalloweenHeroPage({ params }: PageProps) {
     <div style={s.wrap}>
       <div style={s.headerRow}>
         <h1 style={s.title}>
-          {hero.eveKey} — {hero.name}
+          Statystyki — {hero.eveKey} — {hero.name}
         </h1>
       </div>
-
-      <EveLiveTimers eveKey={hero.eveKey} />
 
       <EventHeroRanking
         monsterName={hero.name}

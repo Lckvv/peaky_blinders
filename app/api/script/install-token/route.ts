@@ -8,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized — log in first' }, { status: 401 });
   }
 
-  // Create a short-lived token (reuse JWT but it's only used once for install)
+  // Ten sam JWT co sesja (180 dni) — loader skryptu używa go przy każdym starcie gry.
   const token = await createToken(user.id);
 
   return NextResponse.json({ token });

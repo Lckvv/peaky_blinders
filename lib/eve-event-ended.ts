@@ -16,9 +16,9 @@ export type EveHero = {
 export const EVE_HEROES: readonly EveHero[] = [
   { key: 41, monster: 'Grim Blackcluck', event: 'easter2026', ended: true, respawnMinMin: 15, respawnMaxMin: 15 },
   { key: 81, monster: 'Hotblood Capon', event: 'easter2026', ended: true, respawnMinMin: 15, respawnMaxMin: 15 },
-  { key: 132, monster: 'Doppelganger', event: 'halloween2026', ended: false, respawnMinMin: 35, respawnMaxMin: 105 },
-  { key: 190, monster: 'Drude', event: 'halloween2026', ended: false, respawnMinMin: 43, respawnMaxMin: 131 },
-  { key: 243, monster: 'Nosferatu', event: 'halloween2026', ended: false, respawnMinMin: 52, respawnMaxMin: 158 },
+  { key: 132, monster: 'Doppelganger', event: 'halloween2026', ended: true, respawnMinMin: 35, respawnMaxMin: 105 },
+  { key: 190, monster: 'Drude', event: 'halloween2026', ended: true, respawnMinMin: 43, respawnMaxMin: 131 },
+  { key: 243, monster: 'Nosferatu', event: 'halloween2026', ended: true, respawnMinMin: 52, respawnMaxMin: 158 },
 ];
 
 export const EVE_KEYS = EVE_HEROES.map((h) => h.key);

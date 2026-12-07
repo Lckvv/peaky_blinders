@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authFromCookie } from '@/lib/auth';
+import { closeActivePhase } from '@/lib/phases';
+import { onManualPhaseEnd } from '@/lib/titan-phases';
 
 // POST /api/admin/end-phase — zakończ fazę dla potwora (admin lub koordynator)
 export async function POST(request: NextRequest) {
@@ -26,59 +28,20 @@ export async function POST(request: NextRequest) {
     }
 
     // 1) Sprawdź czy jest aktywna faza (uruchomiona przez start-phase)
-    const activePhase = await prisma.phase.findFirst({
-      where: { monsterId: monster.id, isActive: true },
-    });
-
-    if (activePhase) {
-      // Zamknij aktywną fazę: ustaw endedAt, endedBy, zbierz PhaseResults z sesji
-      const sessions = await prisma.mapSession.findMany({
-        where: { phaseId: activePhase.id },
-        include: { user: true },
-      });
-
-      const userStats = new Map<string, { totalTime: number; totalSessions: number }>();
-      for (const session of sessions) {
-        const existing = userStats.get(session.userId) || { totalTime: 0, totalSessions: 0 };
-        existing.totalTime += session.duration;
-        existing.totalSessions += 1;
-        userStats.set(session.userId, existing);
-      }
-
-      const phaseResults = Array.from(userStats.entries()).map(([userId, stats]) => ({
-        phaseId: activePhase.id,
-        userId,
-        totalTime: stats.totalTime,
-        totalSessions: stats.totalSessions,
-      }));
-
-      if (phaseResults.length > 0) {
-        await prisma.phaseResult.createMany({
-          data: phaseResults,
-        });
-      }
-
-      await prisma.phase.update({
-        where: { id: activePhase.id },
-        data: {
-          isActive: false,
-          endedAt: new Date(),
-          endedBy: user.id,
-        },
-      });
-
+    const closed = await closeActivePhase(monsterName, user.id);
+    if (closed) {
+      await onManualPhaseEnd(monsterName).catch((e) =>
+        console.error('[End Phase] schedule sync', e)
+      );
       return NextResponse.json({
         success: true,
         phase: {
-          id: activePhase.id,
-          name: activePhase.name,
-          phaseNumber: activePhase.phaseNumber,
-          endedAt: new Date(),
+          id: closed.phase.id,
+          name: closed.phase.name,
+          phaseNumber: closed.phase.phaseNumber,
+          endedAt: closed.phase.endedAt,
         },
-        stats: {
-          totalUsers: phaseResults.length,
-          totalSessions: sessions.length,
-        },
+        stats: closed.stats,
       });
     }
 

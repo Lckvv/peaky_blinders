@@ -268,6 +268,32 @@ model PasswordResetToken {
   @@index([expiresAt])
 }
 
+// Mnożnik okna respawnu tytanów (eventy skróconych respów). 1 = normalnie.
+model TitanRespawnSettings {
+  id         String   @id @default("default")
+  multiplier Float    @default(1)
+  updatedAt  DateTime @updatedAt
+}
+
+// Harmonogram auto-faz: tworzony dopiero po zabiciu tytana przez klan (nie rusza istniejących faz).
+model TitanPhaseSchedule {
+  id               String    @id @default(cuid())
+  monsterName      String    @unique
+  lastKilledAt     DateTime?
+  lastKilledByNick String?
+  scheduledOpenAt  DateTime?
+  maxRespawnAt     DateTime?
+  openedAt         DateTime?
+  autoManaged      Boolean   @default(false)
+  status           String    @default("idle") // idle | waiting_open | open | manual
+  multiplierUsed   Float     @default(1)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@index([scheduledOpenAt])
+}
+
 // Konfiguracja SMTP do przypomnienia hasła (edytowana w panelu admina)
 model EmailSettings {
   id           String   @id @default("default")

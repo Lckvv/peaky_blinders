@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Margonem Map Timer
 // @namespace    http://tampermonkey.net/
-// @version      2.22
-// @description  Śledzenie czasu na mapach tytanów (Guardians of Souls) + event Halloween 2026 (timery respawnu i obecności na mapach).
+// @version      2.23
+// @description  Śledzenie czasu na mapach tytanów (Guardians of Souls).
 // @author       Lucek
 // @match        https://*.margonem.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,9 +25,9 @@
     const EVE_HEROES = [
         { key: 41, monster: 'Grim Blackcluck', label: 'Grim Blackcluck', ended: true, respawnMinMin: 15, respawnMaxMin: 15 },
         { key: 81, monster: 'Hotblood Capon', label: 'Hotblood Capon', ended: true, respawnMinMin: 15, respawnMaxMin: 15 },
-        { key: 132, monster: 'Doppelganger', label: '132 - Doppelganger', ended: false, respawnMinMin: 35, respawnMaxMin: 105 },
-        { key: 190, monster: 'Drude', label: '190 - Drude', ended: false, respawnMinMin: 43, respawnMaxMin: 131 },
-        { key: 243, monster: 'Nosferatu', label: '243 - Nosferatu', ended: false, respawnMinMin: 52, respawnMaxMin: 158 },
+        { key: 132, monster: 'Doppelganger', label: '132 - Doppelganger', ended: true, respawnMinMin: 35, respawnMaxMin: 105 },
+        { key: 190, monster: 'Drude', label: '190 - Drude', ended: true, respawnMinMin: 43, respawnMaxMin: 131 },
+        { key: 243, monster: 'Nosferatu', label: '243 - Nosferatu', ended: true, respawnMinMin: 52, respawnMaxMin: 158 },
     ];
     const EVE_ACTIVE_HEROES = EVE_HEROES.filter(function (h) { return !h.ended; });
     const EVE_ACTIVE_KEYS = EVE_ACTIVE_HEROES.map(function (h) { return h.key; });

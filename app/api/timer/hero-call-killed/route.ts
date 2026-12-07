@@ -6,6 +6,7 @@ import { isActiveEveHeroMonster } from '@/lib/eve-event-ended';
 import { HERO_CALL_RETENTION_MS } from '@/lib/hero-calls';
 import { rateLimit } from '@/lib/rate-limit';
 import { recordEveHeroKill } from '@/lib/eve-kills';
+import { handleTitanKill } from '@/lib/titan-phases';
 
 function unique(values: string[]): string[] {
   return Array.from(new Set(values.filter(Boolean)));
@@ -64,6 +65,10 @@ export async function POST(request: NextRequest) {
 
     await recordEveHeroKill({ monster: nick, mapName, reporterNick, userId: user.id }).catch((e) =>
       console.error('[hero-call-killed] recordEveHeroKill', e)
+    );
+
+    await handleTitanKill({ nick, reporterNick, userId: user.id }).catch((e) =>
+      console.error('[hero-call-killed] handleTitanKill', e)
     );
 
     const calls = await prisma.heroLevelNotification.findMany({

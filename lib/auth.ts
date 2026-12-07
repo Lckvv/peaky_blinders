@@ -36,11 +36,15 @@ export async function verifyPassword(
 
 // ==================== JWT ====================
 
+/** Sesja web + token w URL instalacji skryptu (loader pobiera kod przy każdym starcie gry). */
+export const JWT_EXPIRES = '180d';
+export const AUTH_COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 180;
+
 export async function createToken(userId: string): Promise<string> {
   return new SignJWT({ userId })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('7d')
+    .setExpirationTime(JWT_EXPIRES)
     .sign(getJwtSecretBytes());
 }
 

@@ -8,6 +8,7 @@ import {
   TITAN_AFK_CAP_SEC,
   clipOverlapSeconds,
 } from '@/lib/session-limits';
+import { processTitanSchedules } from '@/lib/titan-phases';
 
 // POST — record a map session (called by Tampermonkey script)
 export async function POST(request: NextRequest) {
@@ -117,6 +118,7 @@ export async function POST(request: NextRequest) {
 
     let phaseId: string | null = null;
     if (!isHeroMonster) {
+      await processTitanSchedules().catch((e) => console.error('[Timer Session] titan tick', e));
       const activePhase = await prisma.phase.findFirst({
         where: { monsterId: monsterRecord.id, isActive: true },
       });

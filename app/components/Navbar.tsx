@@ -122,7 +122,7 @@ export default function Navbar({ isMobile, isOpen, onClose }: NavbarProps = {}) 
                     className={cx('gos-nav__item', 'gos-nav__item--sub2', halloweenOpen && 'is-open', pathname.startsWith('/2026/halloween') && 'is-active')}
                     onClick={() => setHalloweenOpen((o) => !o)}
                   >
-                    <span>Halloween</span>
+                    <span>Halloween (statystyki)</span>
                     <span className={cx('gos-nav__chevron', halloweenOpen && 'is-open')}>▼</span>
                   </button>
                   {halloweenOpen && (

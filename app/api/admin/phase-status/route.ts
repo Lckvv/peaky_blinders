@@ -1,21 +1,19 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authFromCookie } from '@/lib/auth';
+import {
+  ensureTitanPhaseTicker,
+  getTitanRespawnMultiplier,
+  getTitanScheduleMap,
+  processTitanSchedules,
+} from '@/lib/titan-phases';
+import { TITANS, effectiveRespawnWindow, formatRespawnMinutes } from '@/lib/titans';
 
-// Monstery w kolejności: short label -> pełna nazwa w DB
-const ADMIN_MONSTERS = [
-  { key: 'orla', label: 'Orla', name: 'Orla' },
-  { key: 'kic', label: 'Kic', name: 'Kic' },
-  { key: 'rene', label: 'Rene', name: 'Renegat' },
-  { key: 'arcy', label: 'Arcy', name: 'Arcy' },
-  { key: 'zoons', label: 'Zoons', name: 'Zoons' },
-  { key: 'lowka', label: 'Lowka', name: 'Łowczyni' },
-  { key: 'przyzy', label: 'Przyzy', name: 'Przyzywacz' },
-  { key: 'magua', label: 'Magua', name: 'Magua' },
-  { key: 'teza', label: 'Teza', name: 'Teza' },
-  { key: 'barba', label: 'Barba', name: 'Barbatos' },
-  { key: 'tanro', label: 'Tanro', name: 'Tanroth' },
-] as const;
+const ADMIN_MONSTERS = TITANS.map((t) => ({
+  key: t.slug,
+  label: t.shortLabel,
+  name: t.monsterName,
+}));
 
 // GET /api/admin/phase-status — lista potworów i status faz (admin lub koordynator)
 export async function GET() {
@@ -27,6 +25,14 @@ export async function GET() {
     if (user.role !== 'admin' && user.role !== 'koordynator' && user.role !== 'super_admin') {
       return NextResponse.json({ error: 'Forbidden - admin or koordynator only' }, { status: 403 });
     }
+
+    ensureTitanPhaseTicker();
+    await processTitanSchedules().catch((e) => console.error('[Phase Status] tick', e));
+
+    const [multiplier, schedules] = await Promise.all([
+      getTitanRespawnMultiplier(),
+      getTitanScheduleMap(),
+    ]);
 
     const result = await Promise.all(
       ADMIN_MONSTERS.map(async (m) => {
@@ -52,18 +58,42 @@ export async function GET() {
           });
         }
         const activePhase = monster.phases[0] ?? null;
+        const titan = TITANS.find((t) => t.monsterName === m.name);
+        const schedule = schedules.get(m.name) ?? null;
+        const window = titan ? effectiveRespawnWindow(titan, multiplier) : null;
         return {
           key: m.key,
           label: m.label,
           monsterName: m.name,
+          gameName: titan?.gameName ?? m.name,
           hasActivePhase: !!activePhase,
           startedAt: activePhase?.startedAt ?? null,
           phaseName: activePhase?.name ?? null,
+          respawn: window && titan
+            ? {
+                baseMin: formatRespawnMinutes(titan.respawnMinMin),
+                baseMax: formatRespawnMinutes(titan.respawnMaxMin),
+                effectiveMin: formatRespawnMinutes(window.minMin),
+                effectiveMax: formatRespawnMinutes(window.maxMin),
+              }
+            : null,
+          schedule: schedule
+            ? {
+                status: schedule.status,
+                autoManaged: schedule.autoManaged,
+                lastKilledAt: schedule.lastKilledAt?.toISOString() ?? null,
+                lastKilledByNick: schedule.lastKilledByNick,
+                scheduledOpenAt: schedule.scheduledOpenAt?.toISOString() ?? null,
+                maxRespawnAt: schedule.maxRespawnAt?.toISOString() ?? null,
+                openedAt: schedule.openedAt?.toISOString() ?? null,
+                multiplierUsed: schedule.multiplierUsed,
+              }
+            : null,
         };
       })
     );
 
-    return NextResponse.json({ monsters: result });
+    return NextResponse.json({ monsters: result, multiplier });
   } catch (error) {
     console.error('[Phase Status] Error:', error);
     return NextResponse.json(
