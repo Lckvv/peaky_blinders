@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
         shortLabel: titan.shortLabel,
         label: titan.label,
         status: schedule.status,
+        killedAt: schedule.lastKilledAt?.getTime() ?? null,
         openAt,
         maxAt,
       }];
