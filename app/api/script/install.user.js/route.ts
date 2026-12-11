@@ -60,6 +60,7 @@ function generateLoader(scriptUrl: string, installUrl: string, backendUrl: strin
 // @description  Loader - laduje skrypt z serwera (Guardians of Souls Map Timer)
 // @author       Lucek
 // @match        https://*.margonem.com/*
+// @run-at       document-start
 // @updateURL    ${installEscaped}
 // @downloadURL  ${installEscaped}
 // @connect      ${connectHost}
@@ -73,6 +74,64 @@ function generateLoader(scriptUrl: string, installUrl: string, backendUrl: strin
 
 (function () {
   "use strict";
+  if (window !== window.top) return;
+  var page = window;
+  try { if (typeof unsafeWindow !== "undefined" && unsafeWindow) page = unsafeWindow; } catch (e) {}
+  var released = false;
+  var lock = null;
+  var poll = null;
+  var original;
+  var wrapped;
+  var get = function () { return wrapped; };
+  function detach() {
+    clearTimeout(poll);
+    try {
+      if (Object.getOwnPropertyDescriptor(page, "Lock") && Object.getOwnPropertyDescriptor(page, "Lock").get !== get) return;
+      if (original === undefined) delete page.Lock;
+      else Object.defineProperty(page, "Lock", { value: original, configurable: true, writable: true, enumerable: true });
+    } catch (e) {}
+  }
+  function pin(native) {
+    native = native || (page.Engine && page.Engine.interface && page.Engine.interface.lock);
+    var keys = native && native.check && native.check();
+    if (!Array.isArray(keys) || !keys.length) return;
+    if (!keys.includes("gos")) keys.push("gos");
+    detach();
+    lock = native;
+    return lock;
+  }
+  function release() {
+    if (released) return;
+    released = true;
+    detach();
+    try { if (lock && lock.check && lock.check().includes("gos")) lock.unlock("gos"); } catch (e) {}
+    lock = null;
+  }
+  try { page.__gosReleaseLock = release; } catch (e) {}
+  if (!("Lock" in page)) try {
+    Object.defineProperty(page, "Lock", {
+      configurable: true,
+      get: get,
+      set: function (value) {
+        original = wrapped = value;
+        if (typeof value !== "function") return;
+        wrapped = new Proxy(value, {
+          construct: function (target, args, type) {
+            var native = Reflect.construct(target, args, type);
+            var keys = args[0];
+            if (Array.isArray(keys) && keys.includes("game_init") && keys.includes("loader")) pin(native);
+            return native;
+          }
+        });
+      }
+    });
+  } catch (e) {}
+  (function watch() {
+    if (pin()) return;
+    if (page.Engine && page.Engine.interfaceStart) release();
+    else poll = setTimeout(watch, 5);
+  })();
+  setTimeout(release, 20000);
   var url = "${urlEscaped}";
   url += (url.indexOf("?") >= 0 ? "&" : "?") + "_=" + Date.now();
   GM_xmlhttpRequest({
@@ -84,18 +143,21 @@ function generateLoader(scriptUrl: string, installUrl: string, backendUrl: strin
         var text = String(res.responseText || "");
         if (text.indexOf("// ERROR:") === 0 || text.indexOf("Margonem Map Timer") === -1) {
           console.error("[MapTimer Loader] rejected unexpected response");
+          release();
           return;
         }
         try {
           (function () { "use strict"; eval(text); })();
         } catch (e) {
           console.error("[MapTimer Loader] eval error:", e);
+          release();
         }
       } else {
         console.error("[MapTimer Loader] fetch failed:", res.status);
+        release();
       }
     },
-    onerror: function () { console.error("[MapTimer Loader] network error"); }
+    onerror: function () { console.error("[MapTimer Loader] network error"); release(); }
   });
 })();
 `;

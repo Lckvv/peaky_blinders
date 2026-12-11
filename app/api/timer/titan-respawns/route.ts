@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { authFromApiKey } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limit';
 import {
@@ -31,27 +32,37 @@ export async function GET(request: NextRequest) {
     }
 
     const now = Date.now();
+    const activePhases = await prisma.monster.findMany({
+      where: { name: { in: TITANS.map((t) => t.monsterName) } },
+      include: {
+        phases: {
+          where: { isActive: true },
+          take: 1,
+          orderBy: { startedAt: 'desc' },
+        },
+      },
+    });
+    const phaseByName = new Map(
+      activePhases.filter((m) => m.phases[0]).map((m) => [m.name, m.phases[0]])
+    );
     const titans = TITANS.flatMap((titan) => {
+      const phase = phaseByName.get(titan.monsterName);
+      if (!phase) return [];
       const schedule = schedules?.get(titan.monsterName);
-      if (!schedule?.scheduledOpenAt || !schedule.maxRespawnAt) return [];
-      if (schedule.status !== 'waiting_open' && schedule.status !== 'open') return [];
-      const openAt = schedule.scheduledOpenAt.getTime();
-      const maxAt = schedule.maxRespawnAt.getTime();
-      if (maxAt <= now) return [];
       return [{
         monsterName: titan.monsterName,
         shortLabel: titan.shortLabel,
         label: titan.label,
-        status: schedule.status,
-        killedAt: schedule.lastKilledAt?.getTime() ?? null,
-        openAt,
-        maxAt,
+        status: schedule?.status ?? 'open',
+        killedAt: schedule?.lastKilledAt?.getTime() ?? null,
+        phaseStartedAt: phase.startedAt.getTime(),
+        openAt: schedule?.scheduledOpenAt?.getTime() ?? null,
+        maxAt: schedule?.maxRespawnAt?.getTime() ?? null,
       }];
     }).sort((a, b) => {
-      const aIn = a.openAt <= now ? 0 : 1;
-      const bIn = b.openAt <= now ? 0 : 1;
-      if (aIn !== bIn) return aIn - bIn;
-      return aIn === 0 ? a.maxAt - b.maxAt : a.openAt - b.openAt;
+      const aMax = a.maxAt ?? a.phaseStartedAt;
+      const bMax = b.maxAt ?? b.phaseStartedAt;
+      return aMax - bMax;
     });
 
     return NextResponse.json(

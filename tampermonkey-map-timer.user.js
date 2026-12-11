@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Margonem Map Timer
 // @namespace    http://tampermonkey.net/
-// @version      2.27
+// @version      2.28
 // @description  Śledzenie czasu na mapach tytanów (Guardians of Souls).
 // @author       Lucek
 // @match        https://*.margonem.com/*
@@ -3085,6 +3085,9 @@
     }
 
     function respawnMinLine(titan, now) {
+        if (!titan.openAt) {
+            return titan.phaseStartedAt ? 'faza od ' + formatRespawnClock(titan.phaseStartedAt) : '';
+        }
         if (now < titan.openAt) {
             return 'min ' + formatRespawnClock(titan.openAt) + ' · za ' + formatRespawnRemain(titan.openAt - now);
         }
@@ -3092,6 +3095,8 @@
     }
 
     function respawnMaxLine(titan, now) {
+        if (!titan.maxAt) return '';
+        if (now >= titan.maxAt) return 'max ' + formatRespawnClock(titan.maxAt) + ' · minął';
         return 'max ' + formatRespawnClock(titan.maxAt) + ' · za ' + formatRespawnRemain(titan.maxAt - now);
     }
 
@@ -3102,29 +3107,27 @@
         if (maxEl) maxEl.textContent = respawnMaxLine(titan, now);
     }
 
-    function respawnInk() {
-        return 'text-shadow:0 0 2px #000,0 1px 2px #000,1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000,1px 1px 0 #000,-1px -1px 0 #000;';
-    }
-
     function injectRespawnStyle() {
         if (document.getElementById('map-timer-respawn-style') || !document.head) return;
         var url = respawnIconUrl().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        var ink = respawnInk();
         var styleEl = document.createElement('style');
         styleEl.id = 'map-timer-respawn-style';
         styleEl.textContent = [
             '.main-buttons-container .widget-button .icon.gos_menu,.widget-button .icon.gos_menu,.icon.gos_menu,.main-buttons-container .widget-button .icon.gos_resp,.widget-button .icon.gos_resp,.icon.gos_resp{background-image:url("' + url + '") !important;background-position:35% 30% !important;background-size:cover !important;background-repeat:no-repeat !important;}',
-            '#map-timer-respawn-list{position:fixed;top:18%;right:16px;z-index:100008;background:none;border:0;box-shadow:none;padding:0;margin:0;pointer-events:none;font-family:Arial,Helvetica,sans-serif;display:none;opacity:0;transform:translateX(16px);transition:opacity .45s ease,transform .45s ease;}',
-            '#map-timer-respawn-list.is-in{opacity:1;transform:translateX(0);}',
-            '#map-timer-respawn-list.is-out{opacity:0;transform:translateX(20px);}',
-            '#map-timer-respawn-list .mt-resp-kicker{font-size:10px;letter-spacing:.22em;text-transform:uppercase;font-weight:800;color:#e7c27a;margin:0 0 8px;' + ink + '}',
-            '#map-timer-respawn-list .mt-resp-row{margin:0 0 10px;opacity:1;transform:none;transition:opacity .4s ease,transform .4s ease;}',
-            '#map-timer-respawn-list .mt-resp-row.is-new{opacity:0;transform:translateX(12px);}',
-            '#map-timer-respawn-list .mt-resp-row.is-leaving{opacity:0;transform:translateX(16px);}',
-            '#map-timer-respawn-list .mt-resp-name{font-size:15px;line-height:1.15;font-weight:800;color:#f6f1e7;' + ink + '}',
-            '#map-timer-respawn-list .mt-resp-min{margin-top:1px;font-size:12px;font-weight:700;color:#ffd98a;' + ink + '}',
-            '#map-timer-respawn-list .mt-resp-max{margin-top:1px;font-size:12px;font-weight:700;color:#c9b6a0;' + ink + '}',
-            '#map-timer-respawn-list .mt-resp-empty{font-size:13px;font-weight:700;color:#f6f1e7;' + ink + '}',
+            '#map-timer-respawn-list{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:100011;width:50vw;height:50vh;min-width:280px;background:#1a1a2e;border:1px solid rgba(255,255,255,0.12);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,0.55);padding:14px 16px;margin:0;pointer-events:auto;font-family:Arial,Helvetica,sans-serif;display:none;opacity:0;transition:opacity .45s ease;}',
+            '#map-timer-respawn-list.is-in{opacity:1;}',
+            '#map-timer-respawn-list.is-out{opacity:0;}',
+            '#map-timer-respawn-list .mt-resp-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;}',
+            '#map-timer-respawn-list .mt-resp-kicker{font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:#e7c27a;margin:0;}',
+            '#map-timer-respawn-list .mt-resp-close{background:none;border:none;color:#8892b0;cursor:pointer;font-size:16px;padding:2px 6px;}',
+            '#map-timer-respawn-list .mt-resp-rows{height:calc(50vh - 46px);overflow-y:auto;}',
+            '#map-timer-respawn-list .mt-resp-row{margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid rgba(255,255,255,0.06);opacity:1;transform:none;transition:opacity .4s ease,transform .4s ease;}',
+            '#map-timer-respawn-list .mt-resp-row.is-new{opacity:0;transform:translateY(8px);}',
+            '#map-timer-respawn-list .mt-resp-row.is-leaving{opacity:0;transform:translateY(8px);}',
+            '#map-timer-respawn-list .mt-resp-name{font-size:16px;line-height:1.15;font-weight:800;color:#f6f1e7;}',
+            '#map-timer-respawn-list .mt-resp-min{margin-top:2px;font-size:13px;font-weight:700;color:#ffd98a;}',
+            '#map-timer-respawn-list .mt-resp-max{margin-top:2px;font-size:13px;font-weight:700;color:#c9b6a0;}',
+            '#map-timer-respawn-list .mt-resp-empty{font-size:13px;font-weight:700;color:#f6f1e7;}',
             '#map-timer-respawn-fallback{position:fixed;right:14px;bottom:78px;z-index:100007;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid rgba(231,194,122,.9);background:transparent url("' + url + '") 35% 30% / cover no-repeat;cursor:pointer;box-shadow:none;}'
         ].join('');
         document.head.appendChild(styleEl);
@@ -3161,19 +3164,20 @@
         injectRespawnStyle();
         gosResp.listEl = document.createElement('div');
         gosResp.listEl.id = 'map-timer-respawn-list';
-        gosResp.listEl.innerHTML = '<div class="mt-resp-kicker">Respią</div><div class="mt-resp-rows"></div>';
+        gosResp.listEl.innerHTML = '<div class="mt-resp-head"><span class="mt-resp-kicker">Fazy tytanów</span><button type="button" class="mt-resp-close" title="Schowaj">✕</button></div><div class="mt-resp-rows"></div>';
         (document.body || document.documentElement).appendChild(gosResp.listEl);
         gosResp.rowsEl = gosResp.listEl.querySelector('.mt-resp-rows');
+        var closeBtn = gosResp.listEl.querySelector('.mt-resp-close');
+        if (closeBtn) closeBtn.addEventListener('click', hideRespawnList);
     }
 
-    function visibleRespawnTitans(now) {
+    function visibleRespawnTitans() {
         return (gosResp.titans || []).filter(function (t) {
-            return t && t.monsterName && typeof t.maxAt === 'number' && t.maxAt > now && typeof t.openAt === 'number';
+            return t && t.monsterName;
         }).slice().sort(function (a, b) {
-            var aIn = a.openAt <= now ? 0 : 1;
-            var bIn = b.openAt <= now ? 0 : 1;
-            if (aIn !== bIn) return aIn - bIn;
-            return aIn === 0 ? a.maxAt - b.maxAt : a.openAt - b.openAt;
+            var aMax = a.maxAt || a.phaseStartedAt || 0;
+            var bMax = b.maxAt || b.phaseStartedAt || 0;
+            return aMax - bMax;
         });
     }
 
@@ -3181,7 +3185,7 @@
         ensureRespawnList();
         if (!gosResp.rowsEl) return;
         var now = Date.now() + gosResp.offset;
-        var items = visibleRespawnTitans(now);
+        var items = visibleRespawnTitans();
         var seen = {};
         items.forEach(function (t) { seen[t.monsterName] = t; });
         var existing = gosResp.rowsEl.querySelectorAll('.mt-resp-row');
@@ -3211,7 +3215,7 @@
         var empty = gosResp.rowsEl.querySelector('.mt-resp-empty');
         var alive = gosResp.rowsEl.querySelector('.mt-resp-row:not(.is-leaving)');
         if (!items.length && !alive) {
-            var msg = gosResp.error || (gosResp.loading ? 'Sprawdzam…' : 'Nikt teraz nie respi');
+            var msg = gosResp.error || (gosResp.loading ? 'Sprawdzam…' : 'Żadna faza nie jest uruchomiona');
             if (!empty) {
                 empty = document.createElement('div');
                 empty.className = 'mt-resp-empty';
@@ -3348,9 +3352,9 @@
             'function button(){return document.querySelector(".icon."+key);}',
             'function open(){var b=document.getElementById("map-timer-kolejki-btn");if(b){b.setAttribute("data-bar","1");b.click();}else document.dispatchEvent(new CustomEvent("gos-addon-menu"));}',
             'function addKey(wm){if(!wm.__gosKey){wm.addKeyToDefaultWidgetSet(key,pos[0],pos[1],"Guardians","green",open);wm.__gosKey=1;}}',
-            'function create(){var E=eng();var wm=E&&E.widgetManager;if(!wm||!E.interfaceStart||typeof wm.createOneWidget!=="function")return false;addKey(wm);if(button())return true;var slot=pos;try{var p=typeof wm.getPathToHotWidgetVersion==="function"?wm.getPathToHotWidgetVersion():null;var st=p&&E.serverStorage&&E.serverStorage.get(p);if(st&&st[key]&&String(st[key][1]||"").indexOf("top-right")===0)slot=st[key];}catch(e){}try{wm.createOneWidget(key,{gos_menu:slot},true,[]);}catch(e){}return !!button();}',
+            'function arm(){var E=eng();var wm=E&&E.widgetManager;if(!wm||typeof wm.addKeyToDefaultWidgetSet!=="function")return false;addKey(wm);hook();try{if(window.__gosReleaseLock)window.__gosReleaseLock();}catch(e){}if(!E.interfaceStart||typeof wm.createOneWidget!=="function")return false;if(button())return true;var slot=pos;try{var p=typeof wm.getPathToHotWidgetVersion==="function"?wm.getPathToHotWidgetVersion():null;var st=p&&E.serverStorage&&E.serverStorage.get(p);if(st&&st[key]&&Array.isArray(st[key]))slot=st[key];}catch(e){}try{wm.createOneWidget(key,{gos_menu:slot},true,[]);}catch(e){}return !!button();}',
             'function hook(){var E=eng();var wm=E&&E.widgetManager;if(!wm||typeof wm.addWidgetButtons!=="function"||wm.addWidgetButtons.__gos)return;var orig=wm.addWidgetButtons;var wrapped=function(){var r=orig.apply(this,arguments);try{create();}catch(e){}return r;};wrapped.__gos=1;wm.addWidgetButtons=wrapped;}',
-            'var n=0;var t=setInterval(function(){n++;try{hook();if(create())clearInterval(t);}catch(e){}if(n>80)clearInterval(t);},500);',
+            'var n=0;var t=setInterval(function(){n++;try{hook();if(arm())clearInterval(t);}catch(e){}if(n>80){try{if(window.__gosReleaseLock)window.__gosReleaseLock();}catch(e){}clearInterval(t);}},500);',
             '})();'
         ].join('');
         (document.body || document.documentElement).appendChild(script);
