@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Margonem Map Timer
 // @namespace    http://tampermonkey.net/
-// @version      2.29
+// @version      2.30
 // @description  Śledzenie czasu na mapach tytanów (Guardians of Souls).
 // @author       Lucek
 // @match        https://*.margonem.com/*
@@ -84,7 +84,7 @@
             { map: 'Goblin Dwelling - Forge', monster: 'Zoons' },
             { map: 'Source of Memories', monster: 'Łowczyni' },
             { map: 'Chamber of Bloody Rites', monster: 'Przyzywacz' },
-            { map: 'Den of Lizad Nightmares - Spring', monster: 'Magua' },
+            { map: 'Den of Lizard Nightmares - Spring', monster: 'Magua' },
             { map: 'Teotihuacan - Main Chamber', monster: 'Teza' },
             { map: 'Hall of Ruined Temple', monster: 'Barbatos' },
             { map: 'Ice Throne Room', monster: 'Tanroth' },

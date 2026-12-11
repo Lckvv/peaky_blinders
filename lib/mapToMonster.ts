@@ -19,8 +19,8 @@ export const MAP_NAME_TO_MONSTER: Record<string, string> = {
   'Source of Memories': 'Łowczyni',
   // Przyzywacz
   'Chamber of Bloody Rites': 'Przyzywacz',
-  // Przyzywacz
-  'Den of Lizad Nightmares - Spring': 'Magua',
+  // Magua (Maddok)
+  'Den of Lizard Nightmares - Spring': 'Magua',
   // Przyzywacz
   'Teotihuacan - Main Chamber': 'Teza',
   // Barbatos
