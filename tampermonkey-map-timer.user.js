@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Margonem Map Timer
 // @namespace    http://tampermonkey.net/
-// @version      2.24
+// @version      2.25
 // @description  Śledzenie czasu na mapach tytanów (Guardians of Souls).
 // @author       Lucek
 // @match        https://*.margonem.com/*
@@ -2189,7 +2189,7 @@
         kolejkiWrap.id = 'map-timer-kolejki-wrap';
         kolejkiWrap.style.cssText = 'position:fixed;left:' + pos.left + 'px;top:' + pos.top + 'px;z-index:99998;';
         kolejkiWrap.innerHTML =
-            '<button type="button" class="map-timer-kolejki-btn" title="Menu">📋</button>' +
+            '<button type="button" class="map-timer-kolejki-btn" title="Menu"></button>' +
             '<div class="map-timer-kolejki-menu" style="display:none;">' +
             '<div class="map-timer-kolejki-icon-wrap"><span class="map-timer-tooltip">Kolejki</span><button type="button" class="map-timer-kolejki-icon-btn" data-action="kolejki">📋</button></div>' +
             '<div class="map-timer-kolejki-icon-wrap"><span class="map-timer-tooltip">Heros eventowy</span><button type="button" class="map-timer-kolejki-icon-btn" data-action="heros">⭐</button></div>' +
@@ -2199,7 +2199,7 @@
             '<div class="map-timer-kolejki-panel" style="display:none;">' +
             '<div class="map-timer-kolejki-title-row"><span class="map-timer-kolejki-title">Kolejki</span><button type="button" class="map-timer-kolejki-close" title="Zamknij">✕</button></div>' +
             '<div class="map-timer-kolejki-list-content"></div></div>';
-        const btnStyle = 'background:#1a1a2e;border:1px solid rgba(255,255,255,0.2);color:#eee;width:40px;height:40px;border-radius:10px;cursor:pointer;font-size:18px;box-shadow:0 2px 10px rgba(0,0,0,0.4);';
+        const btnStyle = 'background:#111 url("' + respawnIconUrl().replace(/"/g, '') + '") 35% 30% / cover no-repeat;border:1px solid rgba(231,194,122,.9);width:42px;height:42px;border-radius:10px;cursor:pointer;padding:0;box-shadow:0 2px 10px rgba(0,0,0,0.45);';
         const panelStyle = 'position:absolute;min-width:200px;max-width:280px;background:#1a1a2e;color:#eee;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.08);font-family:Arial,sans-serif;font-size:12px;overflow:hidden;';
         const titleRowStyle = 'background:#16213e;padding:8px 12px;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:space-between;';
         const titleStyle = 'font-size:13px;font-weight:bold;';
@@ -2210,7 +2210,7 @@
         const tooltipStyle = 'position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:6px;padding:4px 8px;background:#0f0f23;color:#eee;font-size:12px;white-space:nowrap;border-radius:6px;border:1px solid #2a2a4a;box-shadow:0 2px 8px rgba(0,0,0,0.4);z-index:100002;pointer-events:none;opacity:0;transition:none;visibility:hidden;';
         const closeBtnStyle = 'background:none;border:none;color:#8892b0;cursor:pointer;font-size:16px;padding:2px 6px;line-height:1;border-radius:4px;';
         const styleEl = document.createElement('style');
-        styleEl.textContent = '.map-timer-kolejki-btn{' + btnStyle + '}.map-timer-kolejki-btn:hover{background:#16213e;}.map-timer-kolejki-menu{' + menuStyle + '}.map-timer-kolejki-icon-wrap{' + iconWrapStyle + '}.map-timer-kolejki-icon-wrap:hover .map-timer-tooltip{opacity:1;visibility:visible;}.map-timer-kolejki-icon-btn{' + iconBtnStyle + '}.map-timer-kolejki-icon-btn:hover{background:#2a2a4a;}.map-timer-kolejki-icon-link{text-decoration:none;color:#eee;}.map-timer-kolejki-icon-link:hover{color:#eee;}.map-timer-tooltip{' + tooltipStyle + '}.map-timer-kolejki-close{' + closeBtnStyle + '}.map-timer-kolejki-close:hover{color:#fff;background:rgba(255,255,255,0.1);}.map-timer-kolejki-panel{' + panelStyle + '}.map-timer-kolejki-title-row{' + titleRowStyle + '}.map-timer-kolejki-title{' + titleStyle + '}.map-timer-kolejki-list-content{' + listStyle + '}.map-timer-kolejki-row{padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06);}.map-timer-kolejki-meta{color:#888;font-size:10px;}.map-timer-kolejki-item-wrap{display:inline-block;vertical-align:middle;margin-left:4px;}.map-timer-kolejki-item-gif{width:20px;height:20px;object-fit:contain;cursor:pointer;}.map-timer-kolejki-png-popup{position:fixed;z-index:100001;background:#1a1a2e;padding:6px;border:1px solid #2a2a4a;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.5);pointer-events:none;}.map-timer-kolejki-png-popup img{display:block;width:auto;height:auto;max-width:90vw;max-height:70vh;object-fit:contain;}';
+        styleEl.textContent = '.map-timer-kolejki-btn{' + btnStyle + '}.map-timer-kolejki-btn:hover{filter:brightness(1.15);}.map-timer-kolejki-menu{' + menuStyle + '}.map-timer-kolejki-icon-wrap{' + iconWrapStyle + '}.map-timer-kolejki-icon-wrap:hover .map-timer-tooltip{opacity:1;visibility:visible;}.map-timer-kolejki-icon-btn{' + iconBtnStyle + '}.map-timer-kolejki-icon-btn:hover{background:#2a2a4a;}.map-timer-kolejki-icon-link{text-decoration:none;color:#eee;}.map-timer-kolejki-icon-link:hover{color:#eee;}.map-timer-tooltip{' + tooltipStyle + '}.map-timer-kolejki-close{' + closeBtnStyle + '}.map-timer-kolejki-close:hover{color:#fff;background:rgba(255,255,255,0.1);}.map-timer-kolejki-panel{' + panelStyle + '}.map-timer-kolejki-title-row{' + titleRowStyle + '}.map-timer-kolejki-title{' + titleStyle + '}.map-timer-kolejki-list-content{' + listStyle + '}.map-timer-kolejki-row{padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06);}.map-timer-kolejki-meta{color:#888;font-size:10px;}.map-timer-kolejki-item-wrap{display:inline-block;vertical-align:middle;margin-left:4px;}.map-timer-kolejki-item-gif{width:20px;height:20px;object-fit:contain;cursor:pointer;}.map-timer-kolejki-png-popup{position:fixed;z-index:100001;background:#1a1a2e;padding:6px;border:1px solid #2a2a4a;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.5);pointer-events:none;}.map-timer-kolejki-png-popup img{display:block;width:auto;height:auto;max-width:90vw;max-height:70vh;object-fit:contain;}';
         document.head.appendChild(styleEl);
         document.body.appendChild(kolejkiWrap);
         if (EVE_ACTIVE_KEYS.length === 0) {
@@ -3131,13 +3131,24 @@
     }
 
     function paintGosIcon() {
-        var url = 'url("' + respawnIconUrl().replace(/"/g, '\\"') + '")';
+        var src = respawnIconUrl().replace(/"/g, '');
+        var url = 'url("' + src + '")';
         var nodes = document.querySelectorAll('.icon.gos_resp, .widget-button.gos_resp .icon, .gos_resp .icon');
         for (var i = 0; i < nodes.length; i++) {
-            nodes[i].style.setProperty('background-image', url, 'important');
-            nodes[i].style.setProperty('background-position', '35% 30%', 'important');
-            nodes[i].style.setProperty('background-size', 'cover', 'important');
-            nodes[i].style.setProperty('background-repeat', 'no-repeat', 'important');
+            var el = nodes[i];
+            el.style.setProperty('background-image', url, 'important');
+            el.style.setProperty('background-position', '35% 30%', 'important');
+            el.style.setProperty('background-size', 'cover', 'important');
+            el.style.setProperty('background-repeat', 'no-repeat', 'important');
+            if (!el.querySelector('img.gos-resp-face')) {
+                var img = document.createElement('img');
+                img.className = 'gos-resp-face';
+                img.src = src;
+                img.alt = '';
+                img.draggable = false;
+                img.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:35% 30%;pointer-events:none;display:block;position:relative;z-index:1;';
+                el.appendChild(img);
+            }
         }
     }
 

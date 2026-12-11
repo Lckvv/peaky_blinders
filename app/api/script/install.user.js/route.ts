@@ -32,8 +32,9 @@ export async function GET(request: NextRequest) {
   const host = request.headers.get('host') || 'localhost:3000';
   const backendUrl = `${proto}://${host}`;
   const scriptUrl = `${backendUrl}/api/script/serve.user.js?token=${encodeURIComponent(token)}&v=${SCRIPT_VERSION}`;
+  const installUrl = `${backendUrl}/api/script/install.user.js?token=${encodeURIComponent(token)}`;
 
-  const loader = generateLoader(scriptUrl, backendUrl, SCRIPT_VERSION);
+  const loader = generateLoader(scriptUrl, installUrl, backendUrl, SCRIPT_VERSION);
 
   return new NextResponse(loader, {
     headers: {
@@ -43,8 +44,9 @@ export async function GET(request: NextRequest) {
   });
 }
 
-function generateLoader(scriptUrl: string, backendUrl: string, version: string): string {
+function generateLoader(scriptUrl: string, installUrl: string, backendUrl: string, version: string): string {
   const urlEscaped = scriptUrl.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const installEscaped = installUrl.replace(/\\/g, '\\\\');
   let connectHost = 'guardiansofsouls.up.railway.app';
   try {
     connectHost = new URL(backendUrl).host || connectHost;
@@ -58,20 +60,25 @@ function generateLoader(scriptUrl: string, backendUrl: string, version: string):
 // @description  Loader - laduje skrypt z serwera (Guardians of Souls Map Timer)
 // @author       Lucek
 // @match        https://*.margonem.com/*
+// @updateURL    ${installEscaped}
+// @downloadURL  ${installEscaped}
 // @connect      ${connectHost}
 // @connect      *.railway.app
 // @connect      *.up.railway.app
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        unsafeWindow
 // ==/UserScript==
 
 (function () {
   "use strict";
   var url = "${urlEscaped}";
+  url += (url.indexOf("?") >= 0 ? "&" : "?") + "_=" + Date.now();
   GM_xmlhttpRequest({
     method: "GET",
     url: url,
+    nocache: true,
     onload: function (res) {
       if (res.status >= 200 && res.status < 300) {
         var text = String(res.responseText || "");
