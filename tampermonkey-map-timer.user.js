@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Margonem Map Timer
 // @namespace    http://tampermonkey.net/
-// @version      2.28
+// @version      2.29
 // @description  Śledzenie czasu na mapach tytanów (Guardians of Souls).
 // @author       Lucek
 // @match        https://*.margonem.com/*
@@ -3064,19 +3064,6 @@
         return null;
     }
 
-    function formatRespawnRemain(ms) {
-        if (ms < 0) ms = 0;
-        var totalSec = Math.floor(ms / 1000);
-        if (totalSec < 60) return totalSec + 's';
-        var totalMin = Math.floor(totalSec / 60);
-        var d = Math.floor(totalMin / (60 * 24));
-        var h = Math.floor((totalMin % (60 * 24)) / 60);
-        var m = totalMin % 60;
-        if (d > 0) return d + 'd ' + h + 'h';
-        if (h > 0) return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
-        return m + 'm';
-    }
-
     function formatRespawnClock(ts) {
         var d = new Date(ts);
         var hh = d.getHours();
@@ -3084,26 +3071,32 @@
         return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
     }
 
-    function respawnMinLine(titan, now) {
-        if (!titan.openAt) {
-            return titan.phaseStartedAt ? 'faza od ' + formatRespawnClock(titan.phaseStartedAt) : '';
-        }
-        if (now < titan.openAt) {
-            return 'min ' + formatRespawnClock(titan.openAt) + ' · za ' + formatRespawnRemain(titan.openAt - now);
-        }
-        return 'min ' + formatRespawnClock(titan.openAt) + ' · minął';
+    function formatRespawnDate(ts) {
+        var d = new Date(ts);
+        var dd = d.getDate();
+        var mm = d.getMonth() + 1;
+        return (dd < 10 ? '0' : '') + dd + '/' + (mm < 10 ? '0' : '') + mm + '/' + d.getFullYear();
+    }
+
+    function formatRespawnLeft(ms) {
+        if (ms < 0) ms = 0;
+        var totalMin = Math.floor(ms / 60000);
+        var h = Math.floor(totalMin / 60);
+        var m = totalMin % 60;
+        if (h <= 0) return m + 'm';
+        if (m === 0) return h + 'h';
+        return h + 'h ' + m + 'm';
     }
 
     function respawnMaxLine(titan, now) {
         if (!titan.maxAt) return '';
-        if (now >= titan.maxAt) return 'max ' + formatRespawnClock(titan.maxAt) + ' · minął';
-        return 'max ' + formatRespawnClock(titan.maxAt) + ' · za ' + formatRespawnRemain(titan.maxAt - now);
+        var left = titan.maxAt - now;
+        var remain = left <= 0 ? 'minął' : 'za ' + formatRespawnLeft(left);
+        return 'max ' + formatRespawnClock(titan.maxAt) + ' ' + formatRespawnDate(titan.maxAt) + ' - max ' + remain;
     }
 
     function fillRespawnTimes(node, titan, now) {
-        var minEl = node.querySelector('.mt-resp-min');
         var maxEl = node.querySelector('.mt-resp-max');
-        if (minEl) minEl.textContent = respawnMinLine(titan, now);
         if (maxEl) maxEl.textContent = respawnMaxLine(titan, now);
     }
 
@@ -3125,8 +3118,7 @@
             '#map-timer-respawn-list .mt-resp-row.is-new{opacity:0;transform:translateY(8px);}',
             '#map-timer-respawn-list .mt-resp-row.is-leaving{opacity:0;transform:translateY(8px);}',
             '#map-timer-respawn-list .mt-resp-name{font-size:16px;line-height:1.15;font-weight:800;color:#f6f1e7;}',
-            '#map-timer-respawn-list .mt-resp-min{margin-top:2px;font-size:13px;font-weight:700;color:#ffd98a;}',
-            '#map-timer-respawn-list .mt-resp-max{margin-top:2px;font-size:13px;font-weight:700;color:#c9b6a0;}',
+            '#map-timer-respawn-list .mt-resp-max{margin-top:2px;font-size:14px;font-weight:700;color:#ffd98a;}',
             '#map-timer-respawn-list .mt-resp-empty{font-size:13px;font-weight:700;color:#f6f1e7;}',
             '#map-timer-respawn-fallback{position:fixed;right:14px;bottom:78px;z-index:100007;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid rgba(231,194,122,.9);background:transparent url("' + url + '") 35% 30% / cover no-repeat;cursor:pointer;box-shadow:none;}'
         ].join('');
@@ -3235,11 +3227,8 @@
             nameEl.textContent = titan.shortLabel || titan.monsterName;
             var timeNode = document.createElement('div');
             timeNode.className = 'mt-resp-time';
-            var minNode = document.createElement('div');
-            minNode.className = 'mt-resp-min';
             var maxNode = document.createElement('div');
             maxNode.className = 'mt-resp-max';
-            timeNode.appendChild(minNode);
             timeNode.appendChild(maxNode);
             node.appendChild(nameEl);
             node.appendChild(timeNode);
@@ -3347,14 +3336,26 @@
             '(function(){',
             'if(window.__gosMenu)return;window.__gosMenu=1;',
             'var key="gos_menu";',
-            'var pos=[1,"top-right-additional"];',
             'function eng(){return window.Engine||window.engine||null;}',
             'function button(){return document.querySelector(".icon."+key);}',
             'function open(){var b=document.getElementById("map-timer-kolejki-btn");if(b){b.setAttribute("data-bar","1");b.click();}else document.dispatchEvent(new CustomEvent("gos-addon-menu"));}',
-            'function addKey(wm){if(!wm.__gosKey){wm.addKeyToDefaultWidgetSet(key,pos[0],pos[1],"Guardians","green",open);wm.__gosKey=1;}}',
-            'function arm(){var E=eng();var wm=E&&E.widgetManager;if(!wm||typeof wm.addKeyToDefaultWidgetSet!=="function")return false;addKey(wm);hook();try{if(window.__gosReleaseLock)window.__gosReleaseLock();}catch(e){}if(!E.interfaceStart||typeof wm.createOneWidget!=="function")return false;if(button())return true;var slot=pos;try{var p=typeof wm.getPathToHotWidgetVersion==="function"?wm.getPathToHotWidgetVersion():null;var st=p&&E.serverStorage&&E.serverStorage.get(p);if(st&&st[key]&&Array.isArray(st[key]))slot=st[key];}catch(e){}try{wm.createOneWidget(key,{gos_menu:slot},true,[]);}catch(e){}return !!button();}',
-            'function hook(){var E=eng();var wm=E&&E.widgetManager;if(!wm||typeof wm.addWidgetButtons!=="function"||wm.addWidgetButtons.__gos)return;var orig=wm.addWidgetButtons;var wrapped=function(){var r=orig.apply(this,arguments);try{create();}catch(e){}return r;};wrapped.__gos=1;wm.addWidgetButtons=wrapped;}',
-            'var n=0;var t=setInterval(function(){n++;try{hook();if(arm())clearInterval(t);}catch(e){}if(n>80){try{if(window.__gosReleaseLock)window.__gosReleaseLock();}catch(e){}clearInterval(t);}},500);',
+            'function arm(){',
+            'var E=eng();var wm=E&&E.widgetManager;',
+            'if(!wm||typeof wm.getDefaultWidgetSet!=="function"||typeof wm.createOneWidget!=="function")return false;',
+            'var set=wm.getDefaultWidgetSet();if(!set)return false;',
+            'var stored=null;',
+            'try{var path=typeof wm.getPathToHotWidgetVersion==="function"?wm.getPathToHotWidgetVersion():null;var all=path&&E.serverStorage&&E.serverStorage.get(path);if(all&&Array.isArray(all[key]))stored=all[key];}catch(e){}',
+            'var empty=typeof wm.getFirstEmptyWidgetSlot==="function"?wm.getFirstEmptyWidgetSlot():null;',
+            'var pos=stored||(empty&&typeof empty.slot==="number"?[empty.slot,empty.container]:[0,"bottom-right-additional"]);',
+            'var entry=set[key];',
+            'if(!entry||typeof entry.clb!=="function"||!entry.alwaysExist){set[key]={keyName:key,index:pos[0],pos:pos[1],txt:"Guardians",type:"green",alwaysExist:true,default:true,clb:open};}',
+            'try{if(window.__gosReleaseLock)window.__gosReleaseLock();}catch(e){}',
+            'if(button())return true;',
+            'if(!E.interfaceStart)return false;',
+            'try{wm.createOneWidget(key,{gos_menu:pos},true,[]);}catch(e){}',
+            'return !!button();',
+            '}',
+            'var n=0;var t=setInterval(function(){n++;try{if(arm())clearInterval(t);}catch(e){}if(n>80){try{if(window.__gosReleaseLock)window.__gosReleaseLock();}catch(e){}clearInterval(t);}},500);',
             '})();'
         ].join('');
         (document.body || document.documentElement).appendChild(script);
