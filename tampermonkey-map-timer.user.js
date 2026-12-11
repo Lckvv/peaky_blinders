@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Margonem Map Timer
 // @namespace    http://tampermonkey.net/
-// @version      2.25
+// @version      2.27
 // @description  Śledzenie czasu na mapach tytanów (Guardians of Souls).
 // @author       Lucek
 // @match        https://*.margonem.com/*
@@ -2184,16 +2184,16 @@
 
     function createKolejkiBox() {
         if (kolejkiWrap) return;
-        const pos = getStoredKolejkiPos();
         kolejkiWrap = document.createElement('div');
         kolejkiWrap.id = 'map-timer-kolejki-wrap';
-        kolejkiWrap.style.cssText = 'position:fixed;left:' + pos.left + 'px;top:' + pos.top + 'px;z-index:99998;';
+        kolejkiWrap.style.cssText = 'position:fixed;top:8px;right:8px;left:auto;z-index:99998;';
         kolejkiWrap.innerHTML =
-            '<button type="button" class="map-timer-kolejki-btn" title="Menu"></button>' +
+            '<button type="button" id="map-timer-kolejki-btn" class="map-timer-kolejki-btn" title="Menu"></button>' +
             '<div class="map-timer-kolejki-menu" style="display:none;">' +
             '<div class="map-timer-kolejki-icon-wrap"><span class="map-timer-tooltip">Kolejki</span><button type="button" class="map-timer-kolejki-icon-btn" data-action="kolejki">📋</button></div>' +
             '<div class="map-timer-kolejki-icon-wrap"><span class="map-timer-tooltip">Heros eventowy</span><button type="button" class="map-timer-kolejki-icon-btn" data-action="heros">⭐</button></div>' +
             '<div class="map-timer-kolejki-icon-wrap"><span class="map-timer-tooltip">Pokaż timer</span><button type="button" class="map-timer-kolejki-icon-btn" data-action="toggle-timer" title="Pokaż/ukryj timer obecności na mapie">⏱</button></div>' +
+            '<div class="map-timer-kolejki-icon-wrap"><span class="map-timer-tooltip">Aktualnie respiący tytani</span><button type="button" class="map-timer-kolejki-icon-btn" data-action="respawn" title="Aktualnie respiący tytani">☠</button></div>' +
             '<div class="map-timer-kolejki-icon-wrap"><span class="map-timer-tooltip">Strona Główna</span><a href="' + (CONFIG.BACKEND_URL.replace(/\/$/, '')) + '" target="_blank" rel="noopener" class="map-timer-kolejki-icon-btn map-timer-kolejki-icon-link" title="Strona Główna">↗</a></div>' +
             '</div>' +
             '<div class="map-timer-kolejki-panel" style="display:none;">' +
@@ -2247,38 +2247,15 @@
         }
 
         const btn = kolejkiWrap.querySelector('.map-timer-kolejki-btn');
-        const drag = { active: false, startX: 0, startY: 0, startLeft: 0, startTop: 0 };
-        btn.addEventListener('mousedown', function (e) {
-            if (e.button !== 0) return;
-            drag.active = true;
-            drag.startX = e.clientX;
-            drag.startY = e.clientY;
-            const rect = kolejkiWrap.getBoundingClientRect();
-            drag.startLeft = rect.left;
-            drag.startTop = rect.top;
-            e.preventDefault();
+        btn.addEventListener('click', function () {
+            var fromBar = btn.getAttribute('data-bar') === '1';
+            btn.removeAttribute('data-bar');
+            if (fromBar) pinMenuToGameBar();
+            kolejkiMenuOpen = !kolejkiMenuOpen;
+            if (kolejkiMenuPanel) kolejkiMenuPanel.style.display = kolejkiMenuOpen ? 'flex' : 'none';
+            if (kolejkiMenuOpen) applyKolejkiPanelPosition();
         });
-        document.addEventListener('mousemove', function (e) {
-            if (!drag.active) return;
-            const left = Math.max(0, drag.startLeft + (e.clientX - drag.startX));
-            const top = Math.max(0, drag.startTop + (e.clientY - drag.startY));
-            kolejkiWrap.style.left = left + 'px';
-            kolejkiWrap.style.top = top + 'px';
-            setStoredKolejkiPos(left, top);
-            if (kolejkiOpen || kolejkiMenuOpen) applyKolejkiPanelPosition();
-        });
-        document.addEventListener('mouseup', function (e) {
-            if (e.button !== 0) return;
-            if (drag.active) {
-                const moved = Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) > 5;
-                drag.active = false;
-                if (!moved) {
-                    kolejkiMenuOpen = !kolejkiMenuOpen;
-                    if (kolejkiMenuPanel) kolejkiMenuPanel.style.display = kolejkiMenuOpen ? 'flex' : 'none';
-                    if (kolejkiMenuOpen) applyKolejkiPanelPosition();
-                }
-            }
-        });
+        pinMenuToGameBar();
 
         if (kolejkiMenuPanel) {
             kolejkiMenuPanel.querySelectorAll('.map-timer-kolejki-icon-btn').forEach(function (iconBtn) {
@@ -2299,6 +2276,10 @@
                         setTopTimerVisible(next);
                         updateTimerUI();
                         showToast(next ? 'Timer obecności włączony' : 'Timer obecności ukryty');
+                    } else if (action === 'respawn') {
+                        kolejkiMenuOpen = false;
+                        if (kolejkiMenuPanel) kolejkiMenuPanel.style.display = 'none';
+                        toggleRespawnList();
                     }
                 });
             });
@@ -3096,11 +3077,29 @@
         return m + 'm';
     }
 
-    function respawnLine(titan, now) {
+    function formatRespawnClock(ts) {
+        var d = new Date(ts);
+        var hh = d.getHours();
+        var mm = d.getMinutes();
+        return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    }
+
+    function respawnMinLine(titan, now) {
         if (now < titan.openAt) {
-            return 'za ' + formatRespawnRemain(titan.openAt - now) + '  ·  do ' + formatRespawnRemain(titan.maxAt - now);
+            return 'min ' + formatRespawnClock(titan.openAt) + ' · za ' + formatRespawnRemain(titan.openAt - now);
         }
-        return 'może być  ·  do ' + formatRespawnRemain(titan.maxAt - now);
+        return 'min ' + formatRespawnClock(titan.openAt) + ' · minął';
+    }
+
+    function respawnMaxLine(titan, now) {
+        return 'max ' + formatRespawnClock(titan.maxAt) + ' · za ' + formatRespawnRemain(titan.maxAt - now);
+    }
+
+    function fillRespawnTimes(node, titan, now) {
+        var minEl = node.querySelector('.mt-resp-min');
+        var maxEl = node.querySelector('.mt-resp-max');
+        if (minEl) minEl.textContent = respawnMinLine(titan, now);
+        if (maxEl) maxEl.textContent = respawnMaxLine(titan, now);
     }
 
     function respawnInk() {
@@ -3114,7 +3113,7 @@
         var styleEl = document.createElement('style');
         styleEl.id = 'map-timer-respawn-style';
         styleEl.textContent = [
-            '.main-buttons-container .widget-button .icon.gos_resp,.widget-button .icon.gos_resp,.icon.gos_resp{background-image:url("' + url + '") !important;background-position:35% 30% !important;background-size:cover !important;background-repeat:no-repeat !important;}',
+            '.main-buttons-container .widget-button .icon.gos_menu,.widget-button .icon.gos_menu,.icon.gos_menu,.main-buttons-container .widget-button .icon.gos_resp,.widget-button .icon.gos_resp,.icon.gos_resp{background-image:url("' + url + '") !important;background-position:35% 30% !important;background-size:cover !important;background-repeat:no-repeat !important;}',
             '#map-timer-respawn-list{position:fixed;top:18%;right:16px;z-index:100008;background:none;border:0;box-shadow:none;padding:0;margin:0;pointer-events:none;font-family:Arial,Helvetica,sans-serif;display:none;opacity:0;transform:translateX(16px);transition:opacity .45s ease,transform .45s ease;}',
             '#map-timer-respawn-list.is-in{opacity:1;transform:translateX(0);}',
             '#map-timer-respawn-list.is-out{opacity:0;transform:translateX(20px);}',
@@ -3123,7 +3122,8 @@
             '#map-timer-respawn-list .mt-resp-row.is-new{opacity:0;transform:translateX(12px);}',
             '#map-timer-respawn-list .mt-resp-row.is-leaving{opacity:0;transform:translateX(16px);}',
             '#map-timer-respawn-list .mt-resp-name{font-size:15px;line-height:1.15;font-weight:800;color:#f6f1e7;' + ink + '}',
-            '#map-timer-respawn-list .mt-resp-time{margin-top:1px;font-size:12px;font-weight:700;color:#ffd98a;' + ink + '}',
+            '#map-timer-respawn-list .mt-resp-min{margin-top:1px;font-size:12px;font-weight:700;color:#ffd98a;' + ink + '}',
+            '#map-timer-respawn-list .mt-resp-max{margin-top:1px;font-size:12px;font-weight:700;color:#c9b6a0;' + ink + '}',
             '#map-timer-respawn-list .mt-resp-empty{font-size:13px;font-weight:700;color:#f6f1e7;' + ink + '}',
             '#map-timer-respawn-fallback{position:fixed;right:14px;bottom:78px;z-index:100007;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid rgba(231,194,122,.9);background:transparent url("' + url + '") 35% 30% / cover no-repeat;cursor:pointer;box-shadow:none;}'
         ].join('');
@@ -3133,7 +3133,7 @@
     function paintGosIcon() {
         var src = respawnIconUrl().replace(/"/g, '');
         var url = 'url("' + src + '")';
-        var nodes = document.querySelectorAll('.icon.gos_resp, .widget-button.gos_resp .icon, .gos_resp .icon');
+        var nodes = document.querySelectorAll('.icon.gos_menu, .widget-button.gos_menu .icon, .icon.gos_resp, .widget-button.gos_resp .icon');
         for (var i = 0; i < nodes.length; i++) {
             var el = nodes[i];
             el.style.setProperty('background-image', url, 'important');
@@ -3153,7 +3153,7 @@
     }
 
     function gosButtonOnBar() {
-        return !!document.querySelector('.icon.gos_resp, .widget-button.gos_resp, .gos_resp.widget-button');
+        return !!document.querySelector('.icon.gos_menu, .widget-button.gos_menu');
     }
 
     function ensureRespawnList() {
@@ -3204,8 +3204,7 @@
                     row.setAttribute('data-gen', 'keep-' + Date.now());
                     row.classList.remove('is-leaving');
                 }
-                var timeEl = row.querySelector('.mt-resp-time');
-                if (timeEl) timeEl.textContent = respawnLine(seen[name], now);
+                fillRespawnTimes(row, seen[name], now);
                 delete seen[name];
             }
         }
@@ -3232,9 +3231,15 @@
             nameEl.textContent = titan.shortLabel || titan.monsterName;
             var timeNode = document.createElement('div');
             timeNode.className = 'mt-resp-time';
-            timeNode.textContent = respawnLine(titan, now);
+            var minNode = document.createElement('div');
+            minNode.className = 'mt-resp-min';
+            var maxNode = document.createElement('div');
+            maxNode.className = 'mt-resp-max';
+            timeNode.appendChild(minNode);
+            timeNode.appendChild(maxNode);
             node.appendChild(nameEl);
             node.appendChild(timeNode);
+            fillRespawnTimes(node, titan, now);
             gosResp.rowsEl.appendChild(node);
             requestAnimationFrame(function () {
                 requestAnimationFrame(function () { node.classList.remove('is-new'); });
@@ -3309,81 +3314,59 @@
         else showRespawnList();
     }
 
-    function createGosRespawnWidget() {
-        var eng = getPageEngineFull();
-        var wm = eng && eng.widgetManager;
-        if (!eng || !eng.interfaceStart || !wm || typeof wm.createOneWidget !== 'function') return;
-        if (gosButtonOnBar()) {
-            gosResp.ready = true;
-            paintGosIcon();
-            return;
+    function pinMenuToGameBar() {
+        if (!kolejkiWrap) return false;
+        var icon = document.querySelector('.icon.gos_menu');
+        var widget = icon && icon.closest ? icon.closest('.widget-button') : null;
+        if (!widget) return false;
+        var rect = widget.getBoundingClientRect();
+        if (!rect.width) return false;
+        kolejkiWrap.style.position = 'fixed';
+        kolejkiWrap.style.right = 'auto';
+        kolejkiWrap.style.left = rect.left + 'px';
+        kolejkiWrap.style.top = rect.top + 'px';
+        var launcher = kolejkiWrap.querySelector('.map-timer-kolejki-btn');
+        if (launcher) launcher.style.display = 'none';
+        var old = document.querySelector('.icon.gos_resp');
+        if (old && old.closest) {
+            var prev = old.closest('.widget-button');
+            if (prev && prev !== widget) prev.style.display = 'none';
         }
-        if (gosResp.creates >= 3) return;
-        var pos = [8, 'bottom-right-additional'];
-        try {
-            var path = typeof wm.getPathToHotWidgetVersion === 'function' ? wm.getPathToHotWidgetVersion() : null;
-            var stored = path && eng.serverStorage && eng.serverStorage.get(path);
-            if (stored && stored.gos_resp) pos = stored.gos_resp;
-        } catch (e) { /* ignore */ }
-        gosResp.ignoreUntil = Date.now() + 1200;
-        wm.createOneWidget('gos_resp', { gos_resp: pos }, true, []);
-        gosResp.creates++;
-        if (gosButtonOnBar()) gosResp.ready = true;
-        paintGosIcon();
-        setTimeout(paintGosIcon, 300);
-        setTimeout(paintGosIcon, 1000);
+        return true;
     }
 
-    function installGosRespawnBar() {
-        injectRespawnStyle();
-        var eng = getPageEngineFull();
-        var wm = eng && eng.widgetManager;
-        if (!wm || typeof wm.addKeyToDefaultWidgetSet !== 'function') return false;
-        if (!gosResp.keyAdded) {
-            wm.addKeyToDefaultWidgetSet(
-                'gos_resp',
-                8,
-                'bottom-right-additional',
-                'Resp tytanów',
-                'green',
-                toggleRespawnList
-            );
-            gosResp.keyAdded = true;
-        }
-        if (typeof wm.addWidgetButtons === 'function' && !wm.addWidgetButtons.__gosResp) {
-            var orig = wm.addWidgetButtons;
-            var wrapped = function () {
-                var result = orig.apply(this, arguments);
-                try { createGosRespawnWidget(); } catch (e) { log('gos widget', e); }
-                return result;
-            };
-            wrapped.__gosResp = true;
-            wm.addWidgetButtons = wrapped;
-        }
-        try { createGosRespawnWidget(); } catch (e) { log('gos widget', e); }
-        if (gosButtonOnBar()) {
-            gosResp.ready = true;
-            paintGosIcon();
-            var fallback = document.getElementById('map-timer-respawn-fallback');
-            if (fallback && fallback.parentNode) fallback.parentNode.removeChild(fallback);
-        }
-        return gosResp.ready;
-    }
-
-    function mountRespawnFallbackButton() {
-        if (gosResp.ready || document.getElementById('map-timer-respawn-fallback')) return;
-        injectRespawnStyle();
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'map-timer-respawn-fallback';
-        btn.title = 'Resp tytanów';
-        btn.addEventListener('click', toggleRespawnList);
-        (document.body || document.documentElement).appendChild(btn);
+    function installGosMenuInPage() {
+        if (document.getElementById('gos-menu-installer')) return;
+        var script = document.createElement('script');
+        script.id = 'gos-menu-installer';
+        script.textContent = [
+            '(function(){',
+            'if(window.__gosMenu)return;window.__gosMenu=1;',
+            'var key="gos_menu";',
+            'var pos=[1,"top-right-additional"];',
+            'function eng(){return window.Engine||window.engine||null;}',
+            'function button(){return document.querySelector(".icon."+key);}',
+            'function open(){var b=document.getElementById("map-timer-kolejki-btn");if(b){b.setAttribute("data-bar","1");b.click();}else document.dispatchEvent(new CustomEvent("gos-addon-menu"));}',
+            'function addKey(wm){if(!wm.__gosKey){wm.addKeyToDefaultWidgetSet(key,pos[0],pos[1],"Guardians","green",open);wm.__gosKey=1;}}',
+            'function create(){var E=eng();var wm=E&&E.widgetManager;if(!wm||!E.interfaceStart||typeof wm.createOneWidget!=="function")return false;addKey(wm);if(button())return true;var slot=pos;try{var p=typeof wm.getPathToHotWidgetVersion==="function"?wm.getPathToHotWidgetVersion():null;var st=p&&E.serverStorage&&E.serverStorage.get(p);if(st&&st[key]&&String(st[key][1]||"").indexOf("top-right")===0)slot=st[key];}catch(e){}try{wm.createOneWidget(key,{gos_menu:slot},true,[]);}catch(e){}return !!button();}',
+            'function hook(){var E=eng();var wm=E&&E.widgetManager;if(!wm||typeof wm.addWidgetButtons!=="function"||wm.addWidgetButtons.__gos)return;var orig=wm.addWidgetButtons;var wrapped=function(){var r=orig.apply(this,arguments);try{create();}catch(e){}return r;};wrapped.__gos=1;wm.addWidgetButtons=wrapped;}',
+            'var n=0;var t=setInterval(function(){n++;try{hook();if(create())clearInterval(t);}catch(e){}if(n>80)clearInterval(t);},500);',
+            '})();'
+        ].join('');
+        (document.body || document.documentElement).appendChild(script);
     }
 
     function installGosRespawnWatcher() {
         if (gosResp.started) return;
         gosResp.started = true;
+        document.addEventListener('gos-addon-menu', function () {
+            if (!kolejkiWrap) createKolejkiBox();
+            var btn = document.getElementById('map-timer-kolejki-btn');
+            if (btn) {
+                btn.setAttribute('data-bar', '1');
+                btn.click();
+            }
+        });
         setInterval(function () {
             if (gosResp.open) paintRespawnList();
         }, 1000);
@@ -3393,12 +3376,14 @@
         var tries = 0;
         var timer = setInterval(function () {
             tries++;
-            var ok = false;
-            try { ok = installGosRespawnBar(); } catch (e) { log('gos bar', e); }
-            if (ok || tries > 80) {
+            injectRespawnStyle();
+            installGosMenuInPage();
+            paintGosIcon();
+            if (pinMenuToGameBar()) {
+                gosResp.ready = true;
+                paintGosIcon();
                 clearInterval(timer);
-                if (!gosResp.ready) mountRespawnFallbackButton();
-            }
+            } else if (tries > 80) clearInterval(timer);
         }, 500);
     }
 

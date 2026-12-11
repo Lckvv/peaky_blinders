@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-export const SCRIPT_VERSION = '2.25';
+export const SCRIPT_VERSION = '2.27';
 
 export const SCRIPT_PATH = join(process.cwd(), 'tampermonkey-map-timer.user.js');
 
