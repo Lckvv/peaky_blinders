@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         Margonem Map Timer
 // @namespace    http://tampermonkey.net/
-// @version      2.23
+// @version      2.24
 // @description  Śledzenie czasu na mapach tytanów (Guardians of Souls).
 // @author       Lucek
 // @match        https://*.margonem.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        unsafeWindow
 // @connect      *.railway.app
 // @connect      *.up.railway.app
 // ==/UserScript==
@@ -3052,6 +3053,345 @@
     });
 
     // ================================================================
+    //  Pasek gry — ikona upadłego anioła, lista respów tytanów
+    // ================================================================
+    var gosResp = {
+        keyAdded: false,
+        creates: 0,
+        ready: false,
+        open: false,
+        hideTimer: null,
+        titans: [],
+        offset: 0,
+        error: '',
+        loading: false,
+        toggleAt: 0,
+        ignoreUntil: 0,
+        listEl: null,
+        rowsEl: null,
+        started: false
+    };
+
+    function respawnIconUrl() {
+        return apiTimerUrl('/fallen-angel.jpg');
+    }
+
+    function getPageEngineFull() {
+        var page = getPageWindow();
+        try { if (page && page.Engine) return page.Engine; } catch (e) { /* ignore */ }
+        try { if (typeof Engine !== 'undefined' && Engine) return Engine; } catch (e2) { /* ignore */ }
+        return null;
+    }
+
+    function formatRespawnRemain(ms) {
+        if (ms < 0) ms = 0;
+        var totalSec = Math.floor(ms / 1000);
+        if (totalSec < 60) return totalSec + 's';
+        var totalMin = Math.floor(totalSec / 60);
+        var d = Math.floor(totalMin / (60 * 24));
+        var h = Math.floor((totalMin % (60 * 24)) / 60);
+        var m = totalMin % 60;
+        if (d > 0) return d + 'd ' + h + 'h';
+        if (h > 0) return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+        return m + 'm';
+    }
+
+    function respawnLine(titan, now) {
+        if (now < titan.openAt) {
+            return 'za ' + formatRespawnRemain(titan.openAt - now) + '  ·  do ' + formatRespawnRemain(titan.maxAt - now);
+        }
+        return 'może być  ·  do ' + formatRespawnRemain(titan.maxAt - now);
+    }
+
+    function respawnInk() {
+        return 'text-shadow:0 0 2px #000,0 1px 2px #000,1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000,1px 1px 0 #000,-1px -1px 0 #000;';
+    }
+
+    function injectRespawnStyle() {
+        if (document.getElementById('map-timer-respawn-style') || !document.head) return;
+        var url = respawnIconUrl().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        var ink = respawnInk();
+        var styleEl = document.createElement('style');
+        styleEl.id = 'map-timer-respawn-style';
+        styleEl.textContent = [
+            '.main-buttons-container .widget-button .icon.gos_resp,.widget-button .icon.gos_resp,.icon.gos_resp{background-image:url("' + url + '") !important;background-position:35% 30% !important;background-size:cover !important;background-repeat:no-repeat !important;}',
+            '#map-timer-respawn-list{position:fixed;top:18%;right:16px;z-index:100008;background:none;border:0;box-shadow:none;padding:0;margin:0;pointer-events:none;font-family:Arial,Helvetica,sans-serif;display:none;opacity:0;transform:translateX(16px);transition:opacity .45s ease,transform .45s ease;}',
+            '#map-timer-respawn-list.is-in{opacity:1;transform:translateX(0);}',
+            '#map-timer-respawn-list.is-out{opacity:0;transform:translateX(20px);}',
+            '#map-timer-respawn-list .mt-resp-kicker{font-size:10px;letter-spacing:.22em;text-transform:uppercase;font-weight:800;color:#e7c27a;margin:0 0 8px;' + ink + '}',
+            '#map-timer-respawn-list .mt-resp-row{margin:0 0 10px;opacity:1;transform:none;transition:opacity .4s ease,transform .4s ease;}',
+            '#map-timer-respawn-list .mt-resp-row.is-new{opacity:0;transform:translateX(12px);}',
+            '#map-timer-respawn-list .mt-resp-row.is-leaving{opacity:0;transform:translateX(16px);}',
+            '#map-timer-respawn-list .mt-resp-name{font-size:15px;line-height:1.15;font-weight:800;color:#f6f1e7;' + ink + '}',
+            '#map-timer-respawn-list .mt-resp-time{margin-top:1px;font-size:12px;font-weight:700;color:#ffd98a;' + ink + '}',
+            '#map-timer-respawn-list .mt-resp-empty{font-size:13px;font-weight:700;color:#f6f1e7;' + ink + '}',
+            '#map-timer-respawn-fallback{position:fixed;right:14px;bottom:78px;z-index:100007;width:44px;height:44px;padding:0;border-radius:10px;border:1px solid rgba(231,194,122,.9);background:transparent url("' + url + '") 35% 30% / cover no-repeat;cursor:pointer;box-shadow:none;}'
+        ].join('');
+        document.head.appendChild(styleEl);
+    }
+
+    function paintGosIcon() {
+        var url = 'url("' + respawnIconUrl().replace(/"/g, '\\"') + '")';
+        var nodes = document.querySelectorAll('.icon.gos_resp, .widget-button.gos_resp .icon, .gos_resp .icon');
+        for (var i = 0; i < nodes.length; i++) {
+            nodes[i].style.setProperty('background-image', url, 'important');
+            nodes[i].style.setProperty('background-position', '35% 30%', 'important');
+            nodes[i].style.setProperty('background-size', 'cover', 'important');
+            nodes[i].style.setProperty('background-repeat', 'no-repeat', 'important');
+        }
+    }
+
+    function gosButtonOnBar() {
+        return !!document.querySelector('.icon.gos_resp, .widget-button.gos_resp, .gos_resp.widget-button');
+    }
+
+    function ensureRespawnList() {
+        if (gosResp.listEl) return;
+        injectRespawnStyle();
+        gosResp.listEl = document.createElement('div');
+        gosResp.listEl.id = 'map-timer-respawn-list';
+        gosResp.listEl.innerHTML = '<div class="mt-resp-kicker">Respią</div><div class="mt-resp-rows"></div>';
+        (document.body || document.documentElement).appendChild(gosResp.listEl);
+        gosResp.rowsEl = gosResp.listEl.querySelector('.mt-resp-rows');
+    }
+
+    function visibleRespawnTitans(now) {
+        return (gosResp.titans || []).filter(function (t) {
+            return t && t.monsterName && typeof t.maxAt === 'number' && t.maxAt > now && typeof t.openAt === 'number';
+        }).slice().sort(function (a, b) {
+            var aIn = a.openAt <= now ? 0 : 1;
+            var bIn = b.openAt <= now ? 0 : 1;
+            if (aIn !== bIn) return aIn - bIn;
+            return aIn === 0 ? a.maxAt - b.maxAt : a.openAt - b.openAt;
+        });
+    }
+
+    function paintRespawnList() {
+        ensureRespawnList();
+        if (!gosResp.rowsEl) return;
+        var now = Date.now() + gosResp.offset;
+        var items = visibleRespawnTitans(now);
+        var seen = {};
+        items.forEach(function (t) { seen[t.monsterName] = t; });
+        var existing = gosResp.rowsEl.querySelectorAll('.mt-resp-row');
+        for (var i = 0; i < existing.length; i++) {
+            var row = existing[i];
+            var name = row.getAttribute('data-titan');
+            if (!seen[name]) {
+                if (!row.classList.contains('is-leaving')) {
+                    row.classList.add('is-leaving');
+                    var gen = String(Date.now()) + '-' + name;
+                    row.setAttribute('data-gen', gen);
+                    (function (node, token) {
+                        setTimeout(function () {
+                            if (node.getAttribute('data-gen') === token && node.parentNode) node.parentNode.removeChild(node);
+                        }, 420);
+                    })(row, gen);
+                }
+            } else {
+                if (row.classList.contains('is-leaving')) {
+                    row.setAttribute('data-gen', 'keep-' + Date.now());
+                    row.classList.remove('is-leaving');
+                }
+                var timeEl = row.querySelector('.mt-resp-time');
+                if (timeEl) timeEl.textContent = respawnLine(seen[name], now);
+                delete seen[name];
+            }
+        }
+        var empty = gosResp.rowsEl.querySelector('.mt-resp-empty');
+        var alive = gosResp.rowsEl.querySelector('.mt-resp-row:not(.is-leaving)');
+        if (!items.length && !alive) {
+            var msg = gosResp.error || (gosResp.loading ? 'Sprawdzam…' : 'Nikt teraz nie respi');
+            if (!empty) {
+                empty = document.createElement('div');
+                empty.className = 'mt-resp-empty';
+                gosResp.rowsEl.appendChild(empty);
+            }
+            empty.textContent = msg;
+        } else if (empty && empty.parentNode) {
+            empty.parentNode.removeChild(empty);
+        }
+        Object.keys(seen).forEach(function (name) {
+            var titan = seen[name];
+            var node = document.createElement('div');
+            node.className = 'mt-resp-row is-new';
+            node.setAttribute('data-titan', name);
+            var nameEl = document.createElement('div');
+            nameEl.className = 'mt-resp-name';
+            nameEl.textContent = titan.shortLabel || titan.monsterName;
+            var timeNode = document.createElement('div');
+            timeNode.className = 'mt-resp-time';
+            timeNode.textContent = respawnLine(titan, now);
+            node.appendChild(nameEl);
+            node.appendChild(timeNode);
+            gosResp.rowsEl.appendChild(node);
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () { node.classList.remove('is-new'); });
+            });
+        });
+    }
+
+    function fetchRespawns() {
+        if (!CONFIG.API_KEY || !CONFIG.BACKEND_URL) {
+            gosResp.loading = false;
+            gosResp.error = 'Brak klucza API';
+            gosResp.titans = [];
+            if (gosResp.open) paintRespawnList();
+            return;
+        }
+        gosResp.loading = true;
+        fetch(apiTimerUrl('/api/timer/titan-respawns'), {
+            cache: 'no-store',
+            headers: { 'X-API-Key': CONFIG.API_KEY }
+        }).then(function (r) {
+            if (r.status === 401) throw new Error('key');
+            if (!r.ok) throw new Error('net');
+            return r.json();
+        }).then(function (json) {
+            gosResp.loading = false;
+            gosResp.error = '';
+            if (json && typeof json.serverNow === 'number') gosResp.offset = json.serverNow - Date.now();
+            gosResp.titans = (json && json.titans) || [];
+            if (gosResp.open) paintRespawnList();
+        }).catch(function (err) {
+            gosResp.loading = false;
+            gosResp.error = err && err.message === 'key' ? 'Brak klucza API' : 'Brak połączenia';
+            if (gosResp.open) paintRespawnList();
+        });
+    }
+
+    function showRespawnList() {
+        ensureRespawnList();
+        clearTimeout(gosResp.hideTimer);
+        gosResp.listEl.classList.remove('is-out');
+        gosResp.listEl.style.display = 'block';
+        gosResp.open = true;
+        paintRespawnList();
+        fetchRespawns();
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                if (gosResp.open && gosResp.listEl) gosResp.listEl.classList.add('is-in');
+            });
+        });
+    }
+
+    function hideRespawnList() {
+        if (!gosResp.listEl) {
+            gosResp.open = false;
+            return;
+        }
+        gosResp.open = false;
+        gosResp.listEl.classList.remove('is-in');
+        gosResp.listEl.classList.add('is-out');
+        clearTimeout(gosResp.hideTimer);
+        gosResp.hideTimer = setTimeout(function () {
+            if (!gosResp.open && gosResp.listEl) gosResp.listEl.style.display = 'none';
+        }, 460);
+    }
+
+    function toggleRespawnList() {
+        var now = Date.now();
+        if (now < gosResp.ignoreUntil) return;
+        if (now - gosResp.toggleAt < 350) return;
+        gosResp.toggleAt = now;
+        if (gosResp.open) hideRespawnList();
+        else showRespawnList();
+    }
+
+    function createGosRespawnWidget() {
+        var eng = getPageEngineFull();
+        var wm = eng && eng.widgetManager;
+        if (!eng || !eng.interfaceStart || !wm || typeof wm.createOneWidget !== 'function') return;
+        if (gosButtonOnBar()) {
+            gosResp.ready = true;
+            paintGosIcon();
+            return;
+        }
+        if (gosResp.creates >= 3) return;
+        var pos = [8, 'bottom-right-additional'];
+        try {
+            var path = typeof wm.getPathToHotWidgetVersion === 'function' ? wm.getPathToHotWidgetVersion() : null;
+            var stored = path && eng.serverStorage && eng.serverStorage.get(path);
+            if (stored && stored.gos_resp) pos = stored.gos_resp;
+        } catch (e) { /* ignore */ }
+        gosResp.ignoreUntil = Date.now() + 1200;
+        wm.createOneWidget('gos_resp', { gos_resp: pos }, true, []);
+        gosResp.creates++;
+        if (gosButtonOnBar()) gosResp.ready = true;
+        paintGosIcon();
+        setTimeout(paintGosIcon, 300);
+        setTimeout(paintGosIcon, 1000);
+    }
+
+    function installGosRespawnBar() {
+        injectRespawnStyle();
+        var eng = getPageEngineFull();
+        var wm = eng && eng.widgetManager;
+        if (!wm || typeof wm.addKeyToDefaultWidgetSet !== 'function') return false;
+        if (!gosResp.keyAdded) {
+            wm.addKeyToDefaultWidgetSet(
+                'gos_resp',
+                8,
+                'bottom-right-additional',
+                'Resp tytanów',
+                'green',
+                toggleRespawnList
+            );
+            gosResp.keyAdded = true;
+        }
+        if (typeof wm.addWidgetButtons === 'function' && !wm.addWidgetButtons.__gosResp) {
+            var orig = wm.addWidgetButtons;
+            var wrapped = function () {
+                var result = orig.apply(this, arguments);
+                try { createGosRespawnWidget(); } catch (e) { log('gos widget', e); }
+                return result;
+            };
+            wrapped.__gosResp = true;
+            wm.addWidgetButtons = wrapped;
+        }
+        try { createGosRespawnWidget(); } catch (e) { log('gos widget', e); }
+        if (gosButtonOnBar()) {
+            gosResp.ready = true;
+            paintGosIcon();
+            var fallback = document.getElementById('map-timer-respawn-fallback');
+            if (fallback && fallback.parentNode) fallback.parentNode.removeChild(fallback);
+        }
+        return gosResp.ready;
+    }
+
+    function mountRespawnFallbackButton() {
+        if (gosResp.ready || document.getElementById('map-timer-respawn-fallback')) return;
+        injectRespawnStyle();
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'map-timer-respawn-fallback';
+        btn.title = 'Resp tytanów';
+        btn.addEventListener('click', toggleRespawnList);
+        (document.body || document.documentElement).appendChild(btn);
+    }
+
+    function installGosRespawnWatcher() {
+        if (gosResp.started) return;
+        gosResp.started = true;
+        setInterval(function () {
+            if (gosResp.open) paintRespawnList();
+        }, 1000);
+        setInterval(function () {
+            if (gosResp.open) fetchRespawns();
+        }, 20000);
+        var tries = 0;
+        var timer = setInterval(function () {
+            tries++;
+            var ok = false;
+            try { ok = installGosRespawnBar(); } catch (e) { log('gos bar', e); }
+            if (ok || tries > 80) {
+                clearInterval(timer);
+                if (!gosResp.ready) mountRespawnFallbackButton();
+            }
+        }, 500);
+    }
+
+    // ================================================================
     //  INIT
     // ================================================================
     function init() {
@@ -3060,6 +3400,8 @@
         log(`   Mapy: ${CONFIG.TARGETS.map(t => t.map).join(' | ')}`);
         log(`   BACKEND_URL: ${CONFIG.BACKEND_URL || '(pusty — ustaw w ⚙️)'}`);
         log(`   API Key: ${CONFIG.API_KEY ? ('✅ ' + String(CONFIG.API_KEY).slice(0, 8) + '…') : '❌ BRAK — zainstaluj skrypt ze strony (link z tokenem)'}`);
+
+        installGosRespawnWatcher();
 
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') pollHeroLevelNotificationsOnce();
